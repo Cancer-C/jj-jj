@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>多仓索引与影音播放器</title>
+  <title>精选站点与影音播放器</title>
   <style>
     :root {
       --bg: #0f1115;
@@ -68,35 +68,6 @@
     .ep-btn { padding: 5px 10px; font-size: 12px; background: #232833; border: 1px solid var(--border); border-radius: 6px; color: var(--text); cursor: pointer; }
     .ep-btn.active { background: var(--accent); border-color: var(--accent); }
     .status { padding: 8px 12px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .url-list { padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; }
-    .url-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .url-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .url-name { font-size: 14px; font-weight: 600; word-break: break-all; }
-    .url-link { font-size: 12px; color: var(--muted); word-break: break-all; }
-    .url-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .url-actions button, .url-actions a {
-      font-size: 12px;
-      padding: 5px 9px;
-      border-radius: 6px;
-      text-decoration: none;
-    }
-    .sub-bar {
-      margin: 8px 12px;
-      padding: 10px 12px;
-      background: #141821;
-      border: 1px solid var(--accent);
-      border-radius: 10px;
-      display: none;
-    }
-    .sub-bar.show { display: block; }
     .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 10px 12px; }
     @media (min-width: 640px) { .grid { grid-template-columns: repeat(4, 1fr); } }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; }
@@ -119,24 +90,23 @@
 
 <header>
   <div class="top-tabs">
-    <button class="tab-btn active" id="tabIndex" onclick="switchMode('index')">多仓索引 (urls)</button>
+    <button class="tab-btn active" id="tabVod" onclick="switchMode('vod')">精选站点 (34)</button>
     <button class="tab-btn" id="tabLive" onclick="switchMode('live')">直播 (M3U / TXT)</button>
     <button class="secondary" style="padding:8px 10px;" onclick="toggleSettings()">设置/导入</button>
   </div>
 
-  <div id="indexControls">
+  <div id="vodControls">
     <div class="row">
-      <input type="text" id="indexKw" placeholder="搜索线路名称或仓库地址..." oninput="renderIndexList()" />
-      <select id="proxyMode" style="max-width:170px;" onchange="renderIndexList()">
-        <option value="keep">保留原链接 (含 gh-proxy)</option>
-        <option value="strip">剥离 v6.gh-proxy.org</option>
-        <option value="jsdelivr">转 jsdelivr (GitHub Raw)</option>
+      <select id="siteSelect" onchange="onSiteChange()">
+        <option value="">正在加载站点...</option>
       </select>
-      <select id="extFilter" style="max-width:130px;" onchange="renderIndexList()">
-        <option value="all">全部格式</option>
-        <option value="json">仅 .json</option>
-        <option value="txt">仅 .txt</option>
+      <select id="catSelect" style="max-width:130px;" onchange="loadVodList(1)">
+        <option value="">全部分类</option>
       </select>
+    </div>
+    <div class="row">
+      <input type="text" id="kwInput" placeholder="输入片名关键词搜索..." onkeydown="if(event.key==='Enter')loadVodList(1)" />
+      <button class="primary" onclick="loadVodList(1)">搜索</button>
     </div>
   </div>
 
@@ -152,17 +122,16 @@
 </header>
 
 <div class="settings-panel" id="settingsPanel">
-  <label><input type="checkbox" id="useProxy" checked /> 探测/请求子源时使用 CORS 代理</label>
+  <label><input type="checkbox" id="useProxy" checked /> 请求采集接口时使用 CORS 代理</label>
   <label>CORS 代理前缀：</label>
   <input type="text" id="proxyUrl" value="https://api.allorigins.win/raw?url=" style="width:100%;margin-bottom:10px;" />
-  <label>多仓索引地址（默认同目录 18.json，可改回仓库 Raw）：</label>
-  <input type="text" id="indexJsonUrl" value="./18.json" style="width:100%;margin-bottom:8px;" />
+  <label>站点 JSON 地址（默认同目录 ./18.json）：</label>
+  <input type="text" id="vodJsonUrl" value="./18.json" style="width:100%;margin-bottom:8px;" />
   <div class="row" style="margin-bottom:10px;">
-    <button class="primary" onclick="loadIndexFromUrl()">重新拉取索引</button>
-    <button class="secondary" onclick="exportDedupJson()">导出已去重 JSON</button>
+    <button class="primary" onclick="loadSitesFromUrl()">重新拉取站点</button>
   </div>
-  <label>或直接粘贴 18.json（含 {"urls":[...]}）内容：</label>
-  <textarea id="manualJson" placeholder='粘贴 {"urls": [...]} 内容'></textarea>
+  <label>或直接粘贴 {"sites":[...]} 内容：</label>
+  <textarea id="manualJson" placeholder='粘贴 {"sites": [...]} 内容'></textarea>
   <button class="secondary" onclick="importManualJson()">导入粘贴内容</button>
 </div>
 
@@ -179,17 +148,7 @@
   <span id="countText"></span>
 </div>
 
-<div class="sub-bar" id="subBar">
-  <div class="row">
-    <strong id="subTitle" style="align-self:center;font-size:14px;">子源站点</strong>
-    <select id="siteSelect" onchange="onSiteChange()"></select>
-    <select id="catSelect" style="max-width:130px;" onchange="loadVodList(1)"><option value="">全部分类</option></select>
-    <button class="secondary" onclick="closeSubBar()">关闭子源</button>
-  </div>
-  <div class="row">
-    <input type="text" id="kwInput" placeholder="在当前子源中搜索片名..." onkeydown="if(event.key==='Enter')loadVodList(1)" />
-    <button class="primary" onclick="loadVodList(1)">搜索</button>
-  </div>
+<div id="vodView">
   <div class="grid" id="vodGrid"></div>
   <div class="pager hidden" id="pager">
     <button class="secondary" onclick="changePage(-1)">上一页</button>
@@ -198,18 +157,12 @@
   </div>
 </div>
 
-<div id="indexView">
-  <div class="url-list" id="urlList"></div>
-</div>
-
 <div id="liveView" class="hidden">
   <div class="live-list" id="liveList"></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
 <script>
-  let rawUrls = [];
-  let dedupUrls = [];
   let vodSites = [];
   let currentSite = null;
   let currentPage = 1;
@@ -228,30 +181,14 @@
   }
 
   function switchMode(mode) {
-    const isIndex = mode === 'index';
-    document.getElementById('tabIndex').classList.toggle('active', isIndex);
-    document.getElementById('tabLive').classList.toggle('active', !isIndex);
-    document.getElementById('indexControls').classList.toggle('hidden', !isIndex);
-    document.getElementById('indexView').classList.toggle('hidden', !isIndex);
-    document.getElementById('liveControls').classList.toggle('hidden', isIndex);
-    document.getElementById('liveView').classList.toggle('hidden', isIndex);
-    if (!isIndex) {
-      document.getElementById('subBar').classList.remove('show');
-      if (liveChannels.length === 0) loadLiveChannels();
-    }
-  }
-
-  function transformUrl(url) {
-    const mode = document.getElementById('proxyMode').value;
-    if (mode === 'strip') {
-      return url.replace(/^https?:\/\/v6\.gh-proxy\.org\//i, '');
-    }
-    if (mode === 'jsdelivr') {
-      const clean = url.replace(/^https?:\/\/v6\.gh-proxy\.org\//i, '');
-      const m = clean.match(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/i);
-      if (m) return `https://fastly.jsdelivr.net/gh/${m[1]}/${m[2]}@${m[3]}/${m[4]}`;
-    }
-    return url;
+    const isVod = mode === 'vod';
+    document.getElementById('tabVod').classList.toggle('active', isVod);
+    document.getElementById('tabLive').classList.toggle('active', !isVod);
+    document.getElementById('vodControls').classList.toggle('hidden', !isVod);
+    document.getElementById('vodView').classList.toggle('hidden', !isVod);
+    document.getElementById('liveControls').classList.toggle('hidden', isVod);
+    document.getElementById('liveView').classList.toggle('hidden', isVod);
+    if (!isVod && liveChannels.length === 0) loadLiveChannels();
   }
 
   function wrapCors(url) {
@@ -260,136 +197,48 @@
     return prefix ? (prefix + encodeURIComponent(url)) : url;
   }
 
-  function parseUrlsJson(rawText) {
+  function applySitesJson(rawText) {
     const cleaned = rawText.replace(/^\s*\/\/.*$/gm, '');
     const data = JSON.parse(cleaned);
-    const list = Array.isArray(data.urls) ? data.urls : (Array.isArray(data) ? data : []);
-    rawUrls = list.filter(x => x && x.url);
-    const map = new Map();
-    for (const item of rawUrls) {
-      const key = item.url.trim();
-      if (!map.has(key)) {
-        map.set(key, { name: (item.name || key).trim(), url: key, count: 1 });
-      } else {
-        map.get(key).count += 1;
-      }
+    const sites = Array.isArray(data.sites) ? data.sites : [];
+    vodSites = sites.filter(s => s && s.api && /^https?:\/\//i.test(s.api) && s.type !== 3);
+    const sel = document.getElementById('siteSelect');
+    sel.innerHTML = '';
+    if (!vodSites.length) {
+      sel.innerHTML = '<option value="">未找到可用的 HTTP 站点</option>';
+      setStatus('18.json 中没有可直连的站点');
+      return;
     }
-    dedupUrls = Array.from(map.values());
-    renderIndexList();
-    setStatus(`已加载索引（原始 ${rawUrls.length} 条）`, `去重后 ${dedupUrls.length} 条`);
+    vodSites.forEach((s, i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      const httpWarn = /^http:\/\//i.test(s.api) && location.protocol === 'https:' ? ' [HTTP]' : '';
+      opt.textContent = (s.name || s.key || ('站点 ' + (i + 1))) + httpWarn;
+      sel.appendChild(opt);
+    });
+    setStatus('已加载精选站点', vodSites.length + ' 个');
+    onSiteChange();
   }
 
-  async function loadIndexFromUrl() {
-    const url = document.getElementById('indexJsonUrl').value.trim() || './18.json';
-    setStatus('正在加载索引...');
+  async function loadSitesFromUrl() {
+    const url = document.getElementById('vodJsonUrl').value.trim() || './18.json';
+    setStatus('正在加载 ./18.json...');
     try {
-      const res = await fetch(url);
+      const res = await fetch(url + (url.startsWith('.') ? ('?t=' + Date.now()) : ''));
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      parseUrlsJson(await res.text());
+      applySitesJson(await res.text());
     } catch (e) {
-      try {
-        const res2 = await fetch(wrapCors(url));
-        parseUrlsJson(await res2.text());
-      } catch (e2) {
-        setStatus('无法自动拉取 18.json，请点“设置/导入”粘贴 JSON 内容');
-      }
+      setStatus('读取 18.json 失败，请检查仓库文件或点“设置/导入”粘贴');
     }
   }
 
   function importManualJson() {
     try {
-      parseUrlsJson(document.getElementById('manualJson').value);
+      applySitesJson(document.getElementById('manualJson').value);
       toggleSettings();
     } catch (e) {
       alert('JSON 解析失败：' + e.message);
     }
-  }
-
-  function exportDedupJson() {
-    const out = JSON.stringify({ urls: dedupUrls.map(({ name, url }) => ({ name, url })) }, null, 2);
-    const blob = new Blob([out], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = '18-dedup.json';
-    a.click();
-  }
-
-  function renderIndexList() {
-    const kw = document.getElementById('indexKw').value.trim().toLowerCase();
-    const ext = document.getElementById('extFilter').value;
-    const box = document.getElementById('urlList');
-    box.innerHTML = '';
-
-    const items = dedupUrls.filter(item => {
-      const displayUrl = transformUrl(item.url);
-      const lowPath = displayUrl.split('?')[0].toLowerCase();
-      if (ext === 'json' && !lowPath.endsWith('.json')) return false;
-      if (ext === 'txt' && !lowPath.endsWith('.txt')) return false;
-      if (kw && !item.name.toLowerCase().includes(kw) && !displayUrl.toLowerCase().includes(kw)) return false;
-      return true;
-    });
-
-    document.getElementById('countText').textContent = `显示 ${items.length} / ${dedupUrls.length} 条`;
-
-    items.forEach(item => {
-      const displayUrl = transformUrl(item.url);
-      const card = document.createElement('div');
-      card.className = 'url-card';
-      card.innerHTML = `
-        <div class="url-head">
-          <div class="url-name">${escapeHtml(item.name)}</div>
-          <span style="font-size:11px;color:var(--muted);">重复 ${item.count}</span>
-        </div>
-        <div class="url-link">${escapeHtml(displayUrl)}</div>
-        <div class="url-actions">
-          <button class="primary" data-action="probe">探测子源</button>
-          <button class="secondary" data-action="copy">复制链接</button>
-          <a class="secondary" href="${escapeAttr(displayUrl)}" target="_blank" rel="noopener">新窗口打开</a>
-        </div>
-      `;
-      card.querySelector('[data-action="probe"]').onclick = () => probeSubSource(item.name, displayUrl);
-      card.querySelector('[data-action="copy"]').onclick = () => copyText(displayUrl);
-      box.appendChild(card);
-    });
-  }
-
-  function copyText(text) {
-    navigator.clipboard?.writeText(text).then(() => setStatus('已复制链接')).catch(() => prompt('复制链接：', text));
-  }
-
-  async function probeSubSource(name, url) {
-    setStatus(`正在探测：${name}...`);
-    try {
-      const res = await fetch(wrapCors(url));
-      const text = await res.text();
-      const cleaned = text.replace(/^\s*\/\/.*$/gm, '');
-      const data = JSON.parse(cleaned);
-      const sites = Array.isArray(data.sites) ? data.sites : [];
-      vodSites = sites.filter(s => s && s.api && /^https?:\/\//i.test(s.api));
-      if (vodSites.length === 0) {
-        setStatus(`${name} 是 JSON，但无可直连的 HTTP sites（多为 TVBox 爬虫/本地规则）`);
-        return;
-      }
-      const sel = document.getElementById('siteSelect');
-      sel.innerHTML = '';
-      vodSites.forEach((s, i) => {
-        const opt = document.createElement('option');
-        opt.value = i;
-        opt.textContent = s.name || s.key || ('站点 ' + (i + 1));
-        sel.appendChild(opt);
-      });
-      document.getElementById('subTitle').textContent = name;
-      document.getElementById('subBar').classList.add('show');
-      setStatus(`已载入 ${name}`, `${vodSites.length} 个站点`);
-      onSiteChange();
-      document.getElementById('subBar').scrollIntoView({ behavior: 'smooth' });
-    } catch (e) {
-      setStatus(`${name} 非标准 JSON 或被拦截，建议复制链接到客户端/浏览器查看`);
-    }
-  }
-
-  function closeSubBar() {
-    document.getElementById('subBar').classList.remove('show');
   }
 
   function onSiteChange() {
@@ -433,8 +282,9 @@
       renderVodGrid();
       setStatus(`站点：${currentSite.name}`, `共 ${data.total || currentVodList.length} 条`);
     } catch (e) {
-      setStatus(`${currentSite.name} 请求失败，请切换其他站点`);
+      setStatus(`${currentSite.name} 请求失败（可能失效、跨域或 HTTP 被拦截），请切换站点`);
       document.getElementById('vodGrid').innerHTML = '';
+      document.getElementById('pager').classList.add('hidden');
     }
   }
 
@@ -467,6 +317,7 @@
     const next = currentPage + d;
     if (next < 1 || next > totalPages) return;
     loadVodList(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function openVod(idx) {
@@ -586,7 +437,7 @@
   }
   function escapeAttr(s) { return escapeHtml(s); }
 
-  loadIndexFromUrl();
+  loadSitesFromUrl();
 </script>
 </body>
 </html>
