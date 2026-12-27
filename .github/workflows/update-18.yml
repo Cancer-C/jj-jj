@@ -12,18 +12,18 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Fetch and test sources
+      - name: Run source aggregator & tester
         run: python scripts/update_sources.py
 
-      - name: Commit and push if changed
+      - name: Commit and push only if updated
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -31,6 +31,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "chore: auto update 18.json"
+            git commit -m "chore: auto update alive sites in 18.json"
             git push
           fi
